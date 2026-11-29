@@ -9,14 +9,16 @@ With the `conic` skill, your AI agent (Claude Code, Cursor, Codex, OpenCode and 
 ## Install
 
 ```bash
-npx skills add P-Essonam/conic-skills
+npx skills add P-Essonam/conic-skills -g
 ```
 
-This uses the [skills CLI](https://github.com/vercel-labs/skills). Pick the agents to install to, or name one:
+`-g` installs the skill for your user, so every project has it. This uses the [skills CLI](https://github.com/vercel-labs/skills). Pick the agents to install to, or name one:
 
 ```bash
-npx skills add P-Essonam/conic-skills --skill conic -a claude-code
+npx skills add P-Essonam/conic-skills -g -a claude-code
 ```
+
+Update it later with `npx skills update -g`.
 
 ## Skills
 
