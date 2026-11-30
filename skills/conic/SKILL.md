@@ -14,8 +14,8 @@ Pass `--json` on every command you run: stdout is then one JSON document, errors
 1. **Install.** If `conic` is missing, run it with `npx -y @useconic/cli` in place of `conic`.
 2. **Sign in.** `conic whoami --json`. Exit 3 means there is no token:
    - In CI or a cloud sandbox, ask the user for a token from Settings → Tokens, to set as `CONIC_TOKEN`.
-   - On the user's machine, run `conic login --json`. Its first line holds `url` and `code`: give both to the user, who approves in the browser (signing up and connecting Cloudflare and Daytona there if needed). The command ends once approved.
-   - Done when `whoami` exits 0 and `workspace.cloudflareConnected` and `workspace.daytonaConnected` are both true. If either is false, send the user the dashboard link from the result: only they can connect it.
+   - On the user's machine, run `conic login --json`. Its first line holds `url` and `code`: give both to the user, who approves in the browser (signing up and connecting Cloudflare and E2B there if needed). The command ends once approved.
+   - Done when `whoami` exits 0 and `workspace.cloudflareConnected` and `workspace.e2bConnected` are both true. If either is false, send the user the dashboard link from the result: only they can connect it.
 3. **Link.** `conic link --json` in the app's folder (in a monorepo, the app's own folder). It finds the project from the git remote. Exit 2 with `PROJECT_NOT_FOUND`: the repository has no project yet. Create one with `conic projects create --json` (it imports the GitHub or GitLab remote, links the folder and deploys the default branch; exit 4 with `GITHUB_NOT_CONNECTED`, `GITHUB_APP_NOT_INSTALLED` or `GITLAB_NOT_CONNECTED` means the user connects it at the `url` given), or deploy the folder with `conic deploy --local --name <name>`. A folder linked to a deleted project exits 2 with `NOT_FOUND`: run `conic unlink`, then link or deploy again.
 4. **Push.** A git deploy builds the commit from the remote. Commit and push the work first (`git push`). Use `--local` (it uploads the folder) only when there is no repository, or the user asks to deploy uncommitted work.
 5. **Deploy.** `conic deploy --json` waits for the end and prints `{ deploymentId, status, url, failure, health }`. It deploys the current branch: the production branch to production, any other branch to a preview. `--prod` and `--preview` override that.
@@ -31,19 +31,19 @@ The `hint` already says what to change. The codes split by who acts:
 - **You fix it in the code or config**: `TYPE_ERROR`, `MODULE_NOT_FOUND`, `PACKAGE_NOT_FOUND`, `LOCKFILE_MISMATCH`, `INSTALL_FAILED`, `BUILD_SCRIPT_FAILED`, `BUNDLE_FAILED`, `NODE_VERSION`, `NATIVE_MODULE`, `NODE_API_UNSUPPORTED`, `WORKER_TOO_LARGE`, `STARTUP_CPU_EXCEEDED`, `COMPAT_DATE`, `INVALID_WRANGLER_CONFIG`, `FRAMEWORK_UNSUPPORTED`, `ROOT_DIRECTORY_MISSING`, `OUT_OF_MEMORY`, `RUNTIME_ERROR`.
 - **You fix it with the CLI**: `MISSING_ENV_VAR` (`conic env set KEY -` with the value on stdin; ask the user for secret values), `BINDING_MISSING` (`conic resources ls`, then `resources create` or `resources use`).
 - **Deploy again once**: `TIMEOUT`, `CLONE_FAILED`, `UPLOAD_EXPIRED`, `DEPLOY_FAILED`, `UNKNOWN`.
-- **Human-only, stop and hand over the `url`**: `CLOUDFLARE_NOT_CONNECTED`, `CLOUDFLARE_AUTH`, `DAYTONA_NOT_CONNECTED`, `REPO_ACCESS`, `REPO_DISCONNECTED`, `REGISTRY_AUTH`, `COMMIT_NOT_FOUND` (when pushing did not help).
+- **Human-only, stop and hand over the `url`**: `CLOUDFLARE_NOT_CONNECTED`, `CLOUDFLARE_AUTH`, `E2B_NOT_CONNECTED`, `REPO_ACCESS`, `REPO_DISCONNECTED`, `REGISTRY_AUTH`, `COMMIT_NOT_FOUND` (when pushing did not help).
 
 ## Exit codes
 
-| Exit | Meaning                                                             | Next move                  |
-| ---- | ------------------------------------------------------------------- | -------------------------- |
-| 0    | Done                                                                | Report the result          |
-| 2    | Usage: not linked, not pushed, bad flag                             | Follow `hint`              |
-| 3    | No token, or expired, revoked, read-only                            | Step 2                     |
-| 4    | Cloudflare or Daytona not connected, or a plan limit (`PLAN_LIMIT`) | Hand the `url` to the user |
-| 5    | Build failed                                                        | Step 6                     |
-| 6    | Deployed, but the site answers 5xx                                  | Step 6                     |
-| 7    | Rate limited                                                        | Wait `retryAfter` seconds  |
+| Exit | Meaning                                                         | Next move                  |
+| ---- | --------------------------------------------------------------- | -------------------------- |
+| 0    | Done                                                            | Report the result          |
+| 2    | Usage: not linked, not pushed, bad flag                         | Follow `hint`              |
+| 3    | No token, or expired, revoked, read-only                        | Step 2                     |
+| 4    | Cloudflare or E2B not connected, or a plan limit (`PLAN_LIMIT`) | Hand the `url` to the user |
+| 5    | Build failed                                                    | Step 6                     |
+| 6    | Deployed, but the site answers 5xx                              | Step 6                     |
+| 7    | Rate limited                                                    | Wait `retryAfter` seconds  |
 
 ## Cloudflare Workers
 
@@ -63,7 +63,7 @@ Every command takes `--json`. Commands on a project use the folder's link, or `-
 
 - `conic login [--no-browser]`: signs in through the browser and stores a token for this machine (step 2).
 - `conic logout`: revokes this machine's token on the server, then removes it. `CONIC_TOKEN` is not touched.
-- `conic whoami`: the user, workspace, token scope, and whether Cloudflare and Daytona are connected.
+- `conic whoami`: the user, workspace, token scope, and whether Cloudflare and E2B are connected.
 - `conic link [--project <id>]`: links the folder to its project, found from the git remote (step 3).
 - `conic unlink`: removes the folder's link. The next `conic deploy --local` creates a new project.
 - `conic open`: opens the project in the dashboard.
@@ -111,8 +111,9 @@ Every command takes `--json`. Commands on a project use the folder's link, or `-
 
 **Resources (bindings)**
 
-- `conic resources ls`: each binding of the Wrangler config, its state (found, chosen, missing…) and the resources it can use.
+- `conic resources ls`: each binding of the Wrangler config, its state (found, chosen, missing…) and the resources it can use. Then the bindings that need no resource (rate limiters, Durable Objects, Workflows, Workers AI…), deployed as the config declares them, with a rate limiter's current limit.
 - `conic resources create --kind <d1|kv|r2|queue|…> --name <name>`: creates a resource on the Cloudflare account. Hyperdrive also needs `--connection-string <url>`; Vectorize takes `--preset <preset>` (an embedding model).
 - `conic resources use <binding> --name <name> | --id <id>`: points a binding at a resource.
-- `conic resources reset <binding>`: goes back to the resource the Wrangler config names.
+- `conic resources reset <binding>`: goes back to the resource (or, for a rate limiter, the limit) the Wrangler config names.
+- `conic resources rate-limit <binding> <limit> [--period 10|60]`: changes a rate limiter's limit to `<limit>` requests per 10 or 60 seconds (default: its current period). The repository is not changed: Conic writes the limit into the config at deploy.
 - `conic resources preview-mode <binding> separate|production`: whether previews get their own resource (default) or share production's.
