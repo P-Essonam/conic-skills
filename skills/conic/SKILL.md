@@ -23,6 +23,15 @@ Pass `--json` on every command you run: stdout is then one JSON document, errors
    - Exit 5 (build failed) or 6 (runtime error): go to step 6.
 6. **Fix.** Read `failure`: `code`, `step`, `message`, `hint`, `docs`, `file`, `line`, `logTail`. Follow `hint`, open `file` at `line`, and read `docs` when the fix depends on Cloudflare behaviour. The full build log: `conic logs <deploymentId> --json`. For a runtime error: `conic logs --level error --json`. Fix the code, commit, push, deploy again.
 7. **Stop after 3 failed deploys** of the same problem, or at once on a code from the human-only list. Tell the user what failed, what you tried, and the dashboard `url`.
+8. **Offer a security audit.** When you give the user the `url` of a project's first deploy, offer once to audit the app's security (next section). Do not run it unless the user says yes.
+
+## Security audit (optional)
+
+Cloudflare's [security-audit skill](https://github.com/cloudflare/security-audit-skill) audits a repository in six phases and writes the verified findings to `REPORT.md`. It runs many agents, so it takes time and tokens: run it only when the user asks for it.
+
+1. If the skill is missing, install it: `npx skills add https://github.com/cloudflare/security-audit-skill --skill security-audit`.
+2. Run it on the app's repository, as its `SKILL.md` tells you.
+3. Give the user the `confirmed` findings from `REPORT.md`, most severe first. Fix them only if the user agrees, then commit, push and deploy again (steps 4 and 5).
 
 ## Failure codes
 

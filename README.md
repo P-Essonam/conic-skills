@@ -24,11 +24,11 @@ Update it later with `npx skills update -g`.
 
 | Skill | What the agent learns |
 | --- | --- |
-| [`conic`](skills/conic/SKILL.md) | Sign in, link the folder, push, deploy, read the failure, fix it, deploy again. It also manages logs, environment variables, domains and bindings. |
+| [`conic`](skills/conic/SKILL.md) | Sign in, link the folder, push, deploy, read the failure, fix it, deploy again. It also manages logs, environment variables, domains and bindings, and offers a security audit with Cloudflare's [security-audit skill](https://github.com/cloudflare/security-audit-skill). |
 
 ## What you need
 
-- A Conic account with Cloudflare and Daytona connected. Sign up at [useconic.dev](https://useconic.dev).
+- A Conic account with Cloudflare and E2B connected. Sign up at [useconic.dev](https://useconic.dev).
 - Node.js 20 or later. The agent runs the CLI with `npx @useconic/cli` if `conic` is not installed.
 
 Then ask your agent to "deploy this app with Conic". When it signs in, it gives you a URL and a code to approve in your browser.
